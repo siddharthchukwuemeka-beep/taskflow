@@ -1,0 +1,15 @@
+# Dependencies and generated output
+node_modules/
+**/node_modules/
+frontend/dist/
+
+# Local environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs and local OS/editor files
+*.log
+.DS_Store
