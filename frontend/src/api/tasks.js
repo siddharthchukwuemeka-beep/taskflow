@@ -131,6 +131,7 @@ function saveLocalTasks(tasks) {
 }
 
 export async function getTasks() {
+  if (location.hostname.endsWith('github.io')) return localTasks().map(normalizeTask)
   try {
     const tasks = await request('/tasks')
     return tasks.map(normalizeTask)
@@ -140,6 +141,12 @@ export async function getTasks() {
 }
 
 export async function createTask(task) {
+  if (location.hostname.endsWith('github.io')) {
+    const user = localCurrentUser()
+    const created = { _id: newLocalToken(), userId: user.id, title: task.title, description: task.description || '', priority: (task.priority || 'Medium').toLowerCase(), dueDate: task.dueDate || null, completed: Boolean(task.completed), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+    saveLocalTasks([...localTasks(), created])
+    return normalizeTask(created)
+  }
   try {
     return normalizeTask(await request('/tasks', {
       method: 'POST',
@@ -205,6 +212,7 @@ export async function deleteTask(id) {
 }
 
 export async function signup(name, email, password) {
+  if (location.hostname.endsWith('github.io')) return localSignup(name, email, password)
   try {
     return request('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password }) })
   } catch {
@@ -213,6 +221,7 @@ export async function signup(name, email, password) {
 }
 
 export async function login(email, password) {
+  if (location.hostname.endsWith('github.io')) return localLogin(email, password)
   try {
     return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
   } catch {
@@ -221,6 +230,7 @@ export async function login(email, password) {
 }
 
 export async function getCurrentUser() {
+  if (location.hostname.endsWith('github.io')) return localPublicUser(localCurrentUser())
   try {
     return request('/auth/me')
   } catch {
@@ -229,6 +239,13 @@ export async function getCurrentUser() {
 }
 
 export async function logoutUser() {
+  if (location.hostname.endsWith('github.io')) {
+    const users = readLocal(LOCAL_USERS_KEY)
+    const user = localCurrentUser()
+    user.sessionToken = null
+    writeLocal(LOCAL_USERS_KEY, users)
+    return { signedOut: true }
+  }
   try {
     return request('/auth/logout', { method: 'POST' })
   } catch {
@@ -241,6 +258,13 @@ export async function logoutUser() {
 }
 
 export async function saveUserSettings(settings) {
+  if (location.hostname.endsWith('github.io')) {
+    const users = readLocal(LOCAL_USERS_KEY)
+    const user = localCurrentUser()
+    user.settings = { ...user.settings, ...settings }
+    writeLocal(LOCAL_USERS_KEY, users)
+    return localPublicUser(user)
+  }
   try {
     return request('/auth/settings', { method: 'PATCH', body: JSON.stringify(settings) })
   } catch {
@@ -253,6 +277,15 @@ export async function saveUserSettings(settings) {
 }
 
 export async function saveUserProfile(profile) {
+  if (location.hostname.endsWith('github.io')) {
+    const users = readLocal(LOCAL_USERS_KEY)
+    const user = localCurrentUser()
+    if (profile.name !== undefined) user.name = String(profile.name).trim()
+    if (profile.profilePhoto !== undefined) user.profilePhoto = String(profile.profilePhoto)
+    if (profile.avatar !== undefined) user.avatar = String(profile.avatar)
+    writeLocal(LOCAL_USERS_KEY, users)
+    return localPublicUser(user)
+  }
   try {
     return request('/auth/profile', { method: 'PATCH', body: JSON.stringify(profile) })
   } catch {
