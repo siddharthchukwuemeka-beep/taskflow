@@ -11,7 +11,7 @@ export default function Sidebar({ activeView, onNavigate, onProfile, onSettings,
 	return (
 		<aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-white px-5 py-4 lg:min-h-screen lg:w-[250px] lg:border-b-0 lg:border-r lg:px-6 lg:py-7">
 			<a href="#home" className="mb-5 flex items-center gap-3 lg:mb-12" aria-label="TaskFlow home">
-				<img src="/taskflow-logo.svg" alt="" className="h-11 w-11 shrink-0 drop-shadow-md" />
+				<img src={`${import.meta.env.BASE_URL}taskflow-logo.svg`} alt="" className="h-11 w-11 shrink-0 drop-shadow-md" />
 				<span className="text-[19px] font-bold tracking-tight text-slate-900">taskflow<span className="text-indigo-600">.</span></span>
 			</a>
 
