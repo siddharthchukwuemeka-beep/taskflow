@@ -251,6 +251,11 @@ export default function App() {
     event.preventDefault()
     const name = authName.trim()
     const email = authEmail.trim()
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showAuthFeedback('Enter a valid email address')
+      return
+    }
+
     if (!email || authPassword.length < 6 || (authMode === 'signup' && !name)) {
       showAuthFeedback(authMode === 'signup' ? 'Enter your name, email, and a 6-character password' : 'Enter your email and a 6-character password')
       return

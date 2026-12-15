@@ -167,7 +167,32 @@ export async function signup(name, email, password) {
 }
 
 export async function login(email, password) {
-  return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+  try {
+    return await request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+  } catch (error) {
+    if (location.hostname.endsWith('github.io')) {
+      const users = readLocal(LOCAL_USERS_KEY)
+      const localUser = users.find((user) => user.email === email.trim().toLowerCase())
+      if (localUser && localUser.password !== password) {
+        throw new Error('The password you entered is incorrect')
+      }
+      if (localUser && localUser.password === password) {
+        localUser.sessionToken = newLocalToken()
+        writeLocal(LOCAL_USERS_KEY, users)
+        return { token: localUser.sessionToken, user: localPublicUser(localUser) }
+      }
+      if (localUsersHasData(users)) {
+        if (!users.some((user) => user.email === email.trim().toLowerCase())) {
+          throw new Error('No account was found with this email address')
+        }
+      }
+    }
+    throw error
+  }
+}
+
+function localUsersHasData(users) {
+  return Array.isArray(users) && users.length > 0
 }
 
 export async function forgotPassword(email) {
