@@ -23,7 +23,7 @@ async function request(path, options = {}) {
       clearTimeout(timeoutId)
     }
   } catch {
-    throw new Error(`Could not reach the TaskFlow API at ${API_BASE_URL}. Check that the backend is running.`)
+    throw new Error('The sign-in service is temporarily unavailable. Please try again in a moment.')
   }
 
   const result = await response.json().catch(() => null)

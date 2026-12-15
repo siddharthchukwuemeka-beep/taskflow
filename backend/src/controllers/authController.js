@@ -36,12 +36,12 @@ export async function login(request, response) {
   const password = String(request.body.password || '')
   const user = await User.findOne({ email })
   if (!user) {
-    return response.status(401).json({ success: false, error: { message: 'Email or password is incorrect' } })
+    return response.status(404).json({ success: false, error: { message: 'No account was found with this email address' } })
   }
   const candidate = hashPassword(password, user.passwordSalt)
   const valid = crypto.timingSafeEqual(Buffer.from(candidate, 'hex'), Buffer.from(user.passwordHash, 'hex'))
   if (!valid) {
-    return response.status(401).json({ success: false, error: { message: 'Email or password is incorrect' } })
+    return response.status(401).json({ success: false, error: { message: 'The password you entered is incorrect' } })
   }
 
   const sessionToken = crypto.randomBytes(32).toString('hex')
