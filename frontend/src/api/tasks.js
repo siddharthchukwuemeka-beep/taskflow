@@ -196,11 +196,7 @@ function localUsersHasData(users) {
 }
 
 export async function forgotPassword(email) {
-  try {
-    return await request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
-  } catch (error) {
-    if (!location.hostname.endsWith('github.io')) throw error
-
+  if (location.hostname.endsWith('github.io')) {
     const normalizedEmail = email.trim().toLowerCase()
     const users = readLocal(LOCAL_USERS_KEY)
     const user = users.find((item) => item.email === normalizedEmail)
@@ -210,17 +206,18 @@ export async function forgotPassword(email) {
     user.passwordResetToken = resetToken
     user.passwordResetExpires = Date.now() + 30 * 60 * 1000
     writeLocal(LOCAL_USERS_KEY, users)
-
     return { message: 'A reset token was generated. Enter a new password to continue.', resetToken }
+  }
+
+  try {
+    return await request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
+  } catch (error) {
+    throw error
   }
 }
 
 export async function resetPassword(token, password) {
-  try {
-    return await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) })
-  } catch (error) {
-    if (!location.hostname.endsWith('github.io')) throw error
-
+  if (location.hostname.endsWith('github.io')) {
     const users = readLocal(LOCAL_USERS_KEY)
     const user = users.find((item) => item.passwordResetToken === token)
     if (!user || !user.passwordResetExpires || user.passwordResetExpires < Date.now()) {
@@ -234,9 +231,10 @@ export async function resetPassword(token, password) {
     writeLocal(LOCAL_USERS_KEY, users)
     localStorage.removeItem('taskflow_token')
     localStorage.removeItem('taskflow_signed_in')
-
     return { message: 'Password updated successfully. Please sign in again.' }
   }
+
+  return request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) })
 }
 
 export async function getCurrentUser() {
