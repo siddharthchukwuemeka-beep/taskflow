@@ -13,3 +13,4 @@ frontend/dist/
 # Logs and local OS/editor files
 *.log
 .DS_Store
+.vercel
