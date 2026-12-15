@@ -33,6 +33,9 @@ The API listens on `http://localhost:5000` by default. `npm start` starts it wit
 - `PORT` — optional port number; defaults to `5000`.
 - `NODE_ENV` — optional environment name.
 - `CORS_ORIGIN` — optional comma-separated list of allowed browser origins.
+- `RESEND_API_KEY` — optional Resend API key used to email password reset links.
+- `RESEND_FROM_EMAIL` — optional sender identity for password reset emails.
+- `APP_RESET_URL` — optional frontend reset URL; defaults to the TaskFlow GitHub Pages URL.
 
 ## API endpoints
 

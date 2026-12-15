@@ -13,6 +13,31 @@ function hashResetToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex')
 }
 
+async function sendPasswordResetEmail(email, resetToken) {
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey) return false
+
+  const from = process.env.RESEND_FROM_EMAIL || 'TaskFlow <onboarding@resend.dev>'
+  const appUrl = process.env.APP_RESET_URL || 'https://siddharthchukwuemeka-beep.github.io/taskflow/'
+  const resetUrl = `${appUrl}${appUrl.includes('?') ? '&' : '?'}resetToken=${encodeURIComponent(resetToken)}&reset=1`
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: 'Reset your TaskFlow password',
+      html: `<p>You requested a TaskFlow password reset.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 30 minutes.</p><p>If you did not request it, ignore this email.</p>`,
+    }),
+  })
+
+  return response.ok
+}
+
 export async function signup(request, response) {
   const name = String(request.body.name || '').trim()
   const email = String(request.body.email || '').trim().toLowerCase()
@@ -93,6 +118,7 @@ export async function forgotPassword(request, response) {
     user.passwordResetExpires = new Date(Date.now() + 30 * 60 * 1000)
     await user.save()
 
+    await sendPasswordResetEmail(email, resetToken)
     const data = { message: 'If an account exists for that email, password reset instructions were sent.' }
     if (process.env.NODE_ENV !== 'production') data.resetToken = resetToken
     return response.json({ success: true, data })
