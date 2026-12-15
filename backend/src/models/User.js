@@ -7,6 +7,8 @@ const userSchema = new mongoose.Schema(
     passwordSalt: { type: String, required: true },
     passwordHash: { type: String, required: true },
     sessionToken: { type: String, default: null },
+    passwordResetTokenHash: { type: String, default: null },
+    passwordResetExpires: { type: Date, default: null },
     settings: {
       emailAlerts: { type: Boolean, default: true },
       pushAlerts: { type: Boolean, default: false },

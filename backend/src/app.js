@@ -29,7 +29,7 @@ app.use(cors({
     // when a preview or production URL is used as an explicit browser origin.
     try {
       const hostname = new URL(origin).hostname
-      if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.vercel.app')) {
+      if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.vercel.app') || hostname.endsWith('.github.io')) {
         return callback(null, true)
       }
     } catch {

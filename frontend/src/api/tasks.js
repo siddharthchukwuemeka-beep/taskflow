@@ -1,6 +1,4 @@
-const API_BASE_URL = (location.hostname.endsWith('github.io')
-  ? '/taskflow/api'
-  : (import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api'))).replace(/\/$/, '')
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || (location.hostname.endsWith('github.io') ? 'https://taskflow-three-ashen.vercel.app/api' : (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api'))).replace(/\/$/, '')
 
 async function request(path, options = {}) {
   let response
@@ -133,170 +131,63 @@ function saveLocalTasks(tasks) {
 }
 
 export async function getTasks() {
-  if (location.hostname.endsWith('github.io')) return localTasks().map(normalizeTask)
-  try {
-    const tasks = await request('/tasks')
-    return tasks.map(normalizeTask)
-  } catch {
-    return localTasks().map(normalizeTask)
-  }
+  const tasks = await request('/tasks')
+  return tasks.map(normalizeTask)
 }
 
 export async function createTask(task) {
-  if (location.hostname.endsWith('github.io')) {
-    const user = localCurrentUser()
-    const created = { _id: newLocalToken(), userId: user.id, title: task.title, description: task.description || '', priority: (task.priority || 'Medium').toLowerCase(), dueDate: task.dueDate || null, completed: Boolean(task.completed), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
-    saveLocalTasks([...localTasks(), created])
-    return normalizeTask(created)
-  }
-  try {
-    return normalizeTask(await request('/tasks', {
-      method: 'POST',
-      body: JSON.stringify(toApiTask(task)),
-    }))
-  } catch {
-    const user = localCurrentUser()
-    const created = {
-      _id: newLocalToken(),
-      userId: user.id,
-      title: task.title,
-      description: task.description || '',
-      priority: (task.priority || 'Medium').toLowerCase(),
-      dueDate: task.dueDate || null,
-      completed: Boolean(task.completed),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }
-    saveLocalTasks([...localTasks(), created])
-    return normalizeTask(created)
-  }
+  return normalizeTask(await request('/tasks', {
+    method: 'POST',
+    body: JSON.stringify(toApiTask(task)),
+  }))
 }
 
 export async function updateTask(id, task) {
-  try {
-    return normalizeTask(await request(`/tasks/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(toApiTask(task)),
-    }))
-  } catch {
-    const tasks = localTasks()
-    const index = tasks.findIndex((item) => (item._id || item.id) === id)
-    if (index < 0) throw new Error('Task not found')
-    tasks[index] = { ...tasks[index], ...toApiTask(task), _id: tasks[index]._id || tasks[index].id, updatedAt: new Date().toISOString() }
-    saveLocalTasks(tasks)
-    return normalizeTask(tasks[index])
-  }
+  return normalizeTask(await request(`/tasks/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(toApiTask(task)),
+  }))
 }
 
 export async function setTaskCompletion(id, completed) {
-  try {
-    return normalizeTask(await request(`/tasks/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ completed }),
-    }))
-  } catch {
-    const tasks = localTasks()
-    const index = tasks.findIndex((item) => (item._id || item.id) === id)
-    if (index < 0) throw new Error('Task not found')
-    tasks[index] = { ...tasks[index], completed, updatedAt: new Date().toISOString() }
-    saveLocalTasks(tasks)
-    return normalizeTask(tasks[index])
-  }
+  return normalizeTask(await request(`/tasks/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ completed }),
+  }))
 }
 
 export async function deleteTask(id) {
-  try {
-    return request(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
-  } catch {
-    saveLocalTasks(localTasks().filter((item) => (item._id || item.id) !== id))
-    return { deleted: true }
-  }
+  return request(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export async function signup(name, email, password) {
-  if (location.hostname.endsWith('github.io')) return localSignup(name, email, password)
-  try {
-    return request('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password }) })
-  } catch {
-    return localSignup(name, email, password)
-  }
+  return request('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password }) })
 }
 
 export async function login(email, password) {
-  if (location.hostname.endsWith('github.io')) return localLogin(email, password)
-  try {
-    return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
-  } catch {
-    return localLogin(email, password)
-  }
+  return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+}
+
+export async function forgotPassword(email) {
+  return request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
+}
+
+export async function resetPassword(token, password) {
+  return request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) })
 }
 
 export async function getCurrentUser() {
-  if (location.hostname.endsWith('github.io')) return localPublicUser(localCurrentUser())
-  try {
-    return request('/auth/me')
-  } catch {
-    return localPublicUser(localCurrentUser())
-  }
+  return request('/auth/me')
 }
 
 export async function logoutUser() {
-  if (location.hostname.endsWith('github.io')) {
-    const users = readLocal(LOCAL_USERS_KEY)
-    const user = localCurrentUser()
-    user.sessionToken = null
-    writeLocal(LOCAL_USERS_KEY, users)
-    return { signedOut: true }
-  }
-  try {
-    return request('/auth/logout', { method: 'POST' })
-  } catch {
-    const users = readLocal(LOCAL_USERS_KEY)
-    const user = localCurrentUser()
-    user.sessionToken = null
-    writeLocal(LOCAL_USERS_KEY, users)
-    return { signedOut: true }
-  }
+  return request('/auth/logout', { method: 'POST' })
 }
 
 export async function saveUserSettings(settings) {
-  if (location.hostname.endsWith('github.io')) {
-    const users = readLocal(LOCAL_USERS_KEY)
-    const user = localCurrentUser()
-    user.settings = { ...user.settings, ...settings }
-    writeLocal(LOCAL_USERS_KEY, users)
-    return localPublicUser(user)
-  }
-  try {
-    return request('/auth/settings', { method: 'PATCH', body: JSON.stringify(settings) })
-  } catch {
-    const users = readLocal(LOCAL_USERS_KEY)
-    const user = localCurrentUser()
-    user.settings = { ...user.settings, ...settings }
-    writeLocal(LOCAL_USERS_KEY, users)
-    return localPublicUser(user)
-  }
+  return request('/auth/settings', { method: 'PATCH', body: JSON.stringify(settings) })
 }
 
 export async function saveUserProfile(profile) {
-  if (location.hostname.endsWith('github.io')) {
-    const users = readLocal(LOCAL_USERS_KEY)
-    const user = localCurrentUser()
-    if (profile.name !== undefined) user.name = String(profile.name).trim()
-    if (profile.profilePhoto !== undefined) user.profilePhoto = String(profile.profilePhoto)
-    if (profile.avatar !== undefined) user.avatar = String(profile.avatar)
-    writeLocal(LOCAL_USERS_KEY, users)
-    return localPublicUser(user)
-  }
-  try {
-    return request('/auth/profile', { method: 'PATCH', body: JSON.stringify(profile) })
-  } catch {
-    const users = readLocal(LOCAL_USERS_KEY)
-    const user = localCurrentUser()
-    if (profile.name !== undefined) user.name = String(profile.name).trim()
-    if (profile.profilePhoto !== undefined) user.profilePhoto = String(profile.profilePhoto)
-    if (profile.avatar !== undefined) user.avatar = String(profile.avatar)
-    writeLocal(LOCAL_USERS_KEY, users)
-    return localPublicUser(user)
-  }
+  return request('/auth/profile', { method: 'PATCH', body: JSON.stringify(profile) })
 }

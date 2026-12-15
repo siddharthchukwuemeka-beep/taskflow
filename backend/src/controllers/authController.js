@@ -9,6 +9,10 @@ function publicUser(user) {
   return { id: user._id, name: user.name, email: user.email, settings: user.settings, profilePhoto: user.profilePhoto || '', avatar: user.avatar || 'avatar-sunrise' }
 }
 
+function hashResetToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex')
+}
+
 export async function signup(request, response) {
   const name = String(request.body.name || '').trim()
   const email = String(request.body.email || '').trim().toLowerCase()
@@ -77,4 +81,48 @@ export async function updateSettings(request, response) {
   }
   await request.user.save()
   response.json({ success: true, data: publicUser(request.user) })
+}
+
+export async function forgotPassword(request, response) {
+  const email = String(request.body.email || '').trim().toLowerCase()
+  const user = email ? await User.findOne({ email }) : null
+
+  if (user) {
+    const resetToken = crypto.randomBytes(32).toString('hex')
+    user.passwordResetTokenHash = hashResetToken(resetToken)
+    user.passwordResetExpires = new Date(Date.now() + 30 * 60 * 1000)
+    await user.save()
+
+    const data = { message: 'If an account exists for that email, password reset instructions were sent.' }
+    if (process.env.NODE_ENV !== 'production') data.resetToken = resetToken
+    return response.json({ success: true, data })
+  }
+
+  response.json({ success: true, data: { message: 'If an account exists for that email, password reset instructions were sent.' } })
+}
+
+export async function resetPassword(request, response) {
+  const token = String(request.body.token || '')
+  const password = String(request.body.password || '')
+  if (!token || password.length < 6) {
+    return response.status(400).json({ success: false, error: { message: 'A reset token and a 6-character password are required' } })
+  }
+
+  const tokenHash = hashResetToken(token)
+  const user = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpires: { $gt: new Date() },
+  })
+  if (!user) {
+    return response.status(400).json({ success: false, error: { message: 'The password reset token is invalid or expired' } })
+  }
+
+  user.passwordSalt = crypto.randomBytes(16).toString('hex')
+  user.passwordHash = hashPassword(password, user.passwordSalt)
+  user.passwordResetTokenHash = null
+  user.passwordResetExpires = null
+  user.sessionToken = null
+  await user.save()
+
+  response.json({ success: true, data: { message: 'Password updated successfully. Please sign in again.' } })
 }

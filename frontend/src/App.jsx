@@ -4,7 +4,7 @@ import Sidebar from './components/Sidebar.jsx'
 import StatCard from './components/StatCard.jsx'
 import TaskForm from './components/TaskForm.jsx'
 import TaskItem from './components/TaskItem.jsx'
-import { createTask, deleteTask, getTasks, getCurrentUser, login, logoutUser, saveUserProfile, saveUserSettings, setTaskCompletion, signup, updateTask } from './api/tasks.js'
+import { createTask, deleteTask, forgotPassword, getTasks, getCurrentUser, login, logoutUser, resetPassword, saveUserProfile, saveUserSettings, setTaskCompletion, signup, updateTask } from './api/tasks.js'
 
 const filters = [
   { label: 'All tasks', value: 'all' },
