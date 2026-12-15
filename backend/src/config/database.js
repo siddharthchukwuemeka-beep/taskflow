@@ -7,6 +7,10 @@ export async function connectToDatabase() {
     throw new Error('MONGODB_URI is missing. Add it to backend/.env before starting the API.')
   }
 
+  if (mongoose.connection.readyState === 1) {
+    return
+  }
+
   await mongoose.connect(MONGODB_URI)
   console.log('Connected to MongoDB')
 }

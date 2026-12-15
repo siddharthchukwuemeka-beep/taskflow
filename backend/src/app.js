@@ -24,6 +24,18 @@ app.use(cors({
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true)
     }
+
+    // Vercel deployments are same-origin with the API, but allow their origins
+    // when a preview or production URL is used as an explicit browser origin.
+    try {
+      const hostname = new URL(origin).hostname
+      if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.vercel.app')) {
+        return callback(null, true)
+      }
+    } catch {
+      // Invalid origins are handled below.
+    }
+
     const error = new Error(`Origin ${origin} is not allowed by CORS`)
     error.statusCode = 403
     return callback(error)
