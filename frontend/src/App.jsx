@@ -63,6 +63,8 @@ export default function App() {
   })
   const [profilePhoto, setProfilePhoto] = useState(() => localStorage.getItem('taskflow_profile_photo') || '')
   const [selectedAvatar, setSelectedAvatar] = useState(() => localStorage.getItem('taskflow_avatar') || 'avatar-sunrise')
+  const [resetToken, setResetToken] = useState('')
+  const [resetPasswordValue, setResetPasswordValue] = useState('')
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark')
@@ -341,6 +343,35 @@ export default function App() {
     reader.readAsDataURL(file)
   }
 
+  async function handleForgotPassword() {
+    if (!authEmail) {
+      showToast('Enter your email first')
+      return
+    }
+    try {
+      const result = await forgotPassword(authEmail)
+      showToast(result.resetToken ? `Demo reset token: ${result.resetToken}` : result.message)
+    } catch (error) {
+      showToast(error.message)
+    }
+  }
+
+  async function handleResetPassword() {
+    if (!resetToken || resetPasswordValue.length < 6) {
+      showToast('Enter the reset token and a 6-character new password')
+      return
+    }
+    try {
+      const result = await resetPassword(resetToken, resetPasswordValue)
+      showToast(result.message)
+      setResetToken('')
+      setResetPasswordValue('')
+      setAuthMode('signin')
+    } catch (error) {
+      showToast(error.message)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#f7f8fc] text-slate-800 lg:flex">
       <Sidebar activeView={activeView} onNavigate={handleNavigation} onProfile={() => handleNavigation('Profile', 'all')} onSettings={() => handleNavigation('Settings', 'all')} taskCount={tasks.length} />
@@ -452,7 +483,7 @@ export default function App() {
       </main>
 
       {formOpen && <TaskForm task={formTask} onClose={() => { if (!saving) { setFormOpen(false); setFormTask(null); setFormError('') } }} onSave={handleSave} saving={saving} error={formError} />}
-      {authOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]" onMouseDown={(event) => event.target === event.currentTarget && setAuthOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="auth-title" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="mb-5 flex items-center gap-3"><img src={`${import.meta.env.BASE_URL}taskflow-logo.svg`} alt="TaskFlow" className="h-12 w-12 shrink-0 drop-shadow-md" /><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">TaskFlow account</p><p className="mt-0.5 text-sm text-slate-400">Your work, in flow.</p></div></div><div className="flex items-start justify-between"><div><h2 id="auth-title" className="text-2xl font-bold text-slate-900">{signedIn ? 'Your account' : authMode === 'signin' ? 'Welcome back' : 'Create your account'}</h2></div><button type="button" aria-label="Close account dialog" onClick={() => setAuthOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon name="close" /></button></div>{signedIn ? <div className="mt-7"><div className="flex items-center gap-4 rounded-2xl bg-slate-50 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f4d7c7] text-sm font-bold text-[#8b5945]">{initials}</span><div><p className="font-bold text-slate-900">{authName}</p><p className="mt-1 text-sm text-slate-500">{authEmail}</p></div></div><button type="button" onClick={handleSignOut} className="mt-5 w-full rounded-xl border border-rose-200 py-3 text-sm font-semibold text-rose-600 hover:bg-rose-50">Sign out</button></div> : <form onSubmit={handleAuthSubmit} className="mt-6 space-y-4"><label className="block text-sm font-semibold text-slate-700">Name<input value={authName === 'Alex Morgan' ? '' : authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Alex Morgan" className="form-field mt-1.5" /></label><label className="block text-sm font-semibold text-slate-700">Email<input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="alex@example.com" className="form-field mt-1.5" /></label><label className="block text-sm font-semibold text-slate-700">Password<input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="At least 6 characters" className="form-field mt-1.5" /></label><button type="submit" className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200">{authMode === 'signin' ? 'Sign in' : 'Create account'}</button><button type="button" onClick={() => setAuthMode((mode) => mode === 'signin' ? 'signup' : 'signin')} className="w-full text-center text-sm font-semibold text-indigo-600">{authMode === 'signin' ? 'Create a new account' : 'Already have an account? Sign in'}</button></form>}</section></div>}
+      {authOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]" onMouseDown={(event) => event.target === event.currentTarget && setAuthOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="auth-title" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="mb-5 flex items-center gap-3"><img src={`${import.meta.env.BASE_URL}taskflow-logo.svg`} alt="TaskFlow" className="h-12 w-12 shrink-0 drop-shadow-md" /><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">TaskFlow account</p><p className="mt-0.5 text-sm text-slate-400">Your work, in flow.</p></div></div><div className="flex items-start justify-between"><div><h2 id="auth-title" className="text-2xl font-bold text-slate-900">{signedIn ? 'Your account' : authMode === 'signin' ? 'Welcome back' : 'Create your account'}</h2></div><button type="button" aria-label="Close account dialog" onClick={() => setAuthOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><Icon name="close" /></button></div>{signedIn ? <div className="mt-7"><div className="flex items-center gap-4 rounded-2xl bg-slate-50 p-4"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f4d7c7] text-sm font-bold text-[#8b5945]">{initials}</span><div><p className="font-bold text-slate-900">{authName}</p><p className="mt-1 text-sm text-slate-500">{authEmail}</p></div></div><button type="button" onClick={handleSignOut} className="mt-5 w-full rounded-xl border border-rose-200 py-3 text-sm font-semibold text-rose-600 hover:bg-rose-50">Sign out</button></div> : <form onSubmit={handleAuthSubmit} className="mt-6 space-y-4"><label className="block text-sm font-semibold text-slate-700">Name<input value={authName === 'Alex Morgan' ? '' : authName} onChange={(event) => setAuthName(event.target.value)} placeholder="Alex Morgan" className="form-field mt-1.5" /></label><label className="block text-sm font-semibold text-slate-700">Email<input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder="alex@example.com" className="form-field mt-1.5" /></label><label className="block text-sm font-semibold text-slate-700">Password<input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder="At least 6 characters" className="form-field mt-1.5" /></label><button type="submit" className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200">{authMode === 'signin' ? 'Sign in' : 'Create account'}</button>{authMode === 'signin' && <div className="space-y-3"><button type="button" onClick={handleForgotPassword} className="w-full text-center text-sm font-semibold text-indigo-600">Forgot password?</button><div className="grid gap-2 rounded-xl border border-slate-200 p-3"><input value={resetToken} onChange={(event) => setResetToken(event.target.value)} placeholder="Password reset token" className="form-field" /><input type="password" value={resetPasswordValue} onChange={(event) => setResetPasswordValue(event.target.value)} placeholder="New password (6+ characters)" className="form-field" /><button type="button" onClick={handleResetPassword} className="rounded-xl border border-indigo-200 py-2.5 text-sm font-semibold text-indigo-600 hover:bg-indigo-50">Reset password</button></div></div>}<button type="button" onClick={() => setAuthMode((mode) => mode === 'signin' ? 'signup' : 'signin')} className="w-full text-center text-sm font-semibold text-indigo-600">{authMode === 'signin' ? 'Create a new account' : 'Already have an account? Sign in'}</button></form>}</section></div>}
       <div role="status" aria-live="polite" className={`fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl transition-all ${toast ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'}`}>{toast}</div>
     </div>
   )
