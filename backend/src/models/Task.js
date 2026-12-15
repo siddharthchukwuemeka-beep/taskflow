@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 
 const taskSchema = new mongoose.Schema(
   {
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     title: {
       type: String,
       required: [true, 'Title is required'],

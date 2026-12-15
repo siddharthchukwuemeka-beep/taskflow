@@ -2,11 +2,14 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:500
 
 async function request(path, options = {}) {
   let response
+  const token = localStorage.getItem('taskflow_token')
+
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
       headers: {
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
     })
@@ -67,4 +70,28 @@ export async function setTaskCompletion(id, completed) {
 
 export async function deleteTask(id) {
   return request(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export async function signup(name, email, password) {
+  return request('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password }) })
+}
+
+export async function login(email, password) {
+  return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
+}
+
+export async function getCurrentUser() {
+  return request('/auth/me')
+}
+
+export async function logoutUser() {
+  return request('/auth/logout', { method: 'POST' })
+}
+
+export async function saveUserSettings(settings) {
+  return request('/auth/settings', { method: 'PATCH', body: JSON.stringify(settings) })
+}
+
+export async function saveUserProfile(profile) {
+  return request('/auth/profile', { method: 'PATCH', body: JSON.stringify(profile) })
 }

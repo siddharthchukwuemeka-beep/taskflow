@@ -1,0 +1,80 @@
+import crypto from 'node:crypto'
+import User from '../models/User.js'
+
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString('hex')
+}
+
+function publicUser(user) {
+  return { id: user._id, name: user.name, email: user.email, settings: user.settings, profilePhoto: user.profilePhoto || '', avatar: user.avatar || 'avatar-sunrise' }
+}
+
+export async function signup(request, response) {
+  const name = String(request.body.name || '').trim()
+  const email = String(request.body.email || '').trim().toLowerCase()
+  const password = String(request.body.password || '')
+  if (!name || !email || password.length < 6) {
+    return response.status(400).json({ success: false, error: { message: 'Name, email, and a 6-character password are required' } })
+  }
+  if (await User.findOne({ email })) {
+    return response.status(409).json({ success: false, error: { message: 'An account already exists with this email' } })
+  }
+
+  const passwordSalt = crypto.randomBytes(16).toString('hex')
+  const passwordHash = hashPassword(password, passwordSalt)
+  const sessionToken = crypto.randomBytes(32).toString('hex')
+  const user = await User.create({ name, email, passwordSalt, passwordHash, sessionToken })
+  response.status(201).json({ success: true, data: { token: sessionToken, user: publicUser(user) } })
+}
+
+export async function login(request, response) {
+  const email = String(request.body.email || '').trim().toLowerCase()
+  const password = String(request.body.password || '')
+  const user = await User.findOne({ email })
+  if (!user) {
+    return response.status(401).json({ success: false, error: { message: 'Email or password is incorrect' } })
+  }
+  const candidate = hashPassword(password, user.passwordSalt)
+  const valid = crypto.timingSafeEqual(Buffer.from(candidate, 'hex'), Buffer.from(user.passwordHash, 'hex'))
+  if (!valid) {
+    return response.status(401).json({ success: false, error: { message: 'Email or password is incorrect' } })
+  }
+
+  const sessionToken = crypto.randomBytes(32).toString('hex')
+  user.sessionToken = sessionToken
+  await user.save()
+  response.json({ success: true, data: { token: sessionToken, user: publicUser(user) } })
+}
+
+export async function me(request, response) {
+  response.json({ success: true, data: publicUser(request.user) })
+}
+
+export async function logout(request, response) {
+  request.user.sessionToken = null
+  await request.user.save()
+  response.json({ success: true, data: { signedOut: true } })
+}
+
+export async function updateProfile(request, response) {
+  if (request.body.name !== undefined) {
+    const name = String(request.body.name).trim()
+    if (!name || name.length > 80) {
+      return response.status(400).json({ success: false, error: { message: 'Name must be between 1 and 80 characters' } })
+    }
+    request.user.name = name
+  }
+  if (request.body.profilePhoto !== undefined) request.user.profilePhoto = String(request.body.profilePhoto)
+  if (request.body.avatar !== undefined) request.user.avatar = String(request.body.avatar)
+  await request.user.save()
+  response.json({ success: true, data: publicUser(request.user) })
+}
+
+export async function updateSettings(request, response) {
+  const allowed = ['emailAlerts', 'pushAlerts', 'showCompleted', 'compactList', 'theme']
+  for (const key of allowed) {
+    if (request.body[key] !== undefined) request.user.settings[key] = request.body[key]
+  }
+  await request.user.save()
+  response.json({ success: true, data: publicUser(request.user) })
+}

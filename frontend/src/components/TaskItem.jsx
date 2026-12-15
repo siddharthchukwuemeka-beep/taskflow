@@ -16,7 +16,7 @@ function formatDueDate(date) {
 
 export default function TaskItem({ task, onToggle, onEdit, onDelete, busy = false }) {
   return (
-    <article className={`group flex gap-3 border-b border-slate-100 px-5 py-4 transition last:border-0 hover:bg-slate-50/70 sm:gap-4 sm:px-6 ${task.completed ? 'opacity-65' : ''}`}>
+    <article className="task-row group flex gap-3 border-b border-slate-100 px-5 py-4 transition last:border-0 hover:bg-slate-50/70 sm:gap-4 sm:px-6">
       <button
         type="button"
         onClick={() => onToggle(task.id)}
@@ -28,7 +28,7 @@ export default function TaskItem({ task, onToggle, onEdit, onDelete, busy = fals
       </button>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 className={`text-sm font-bold text-slate-800 ${task.completed ? 'text-slate-400 line-through' : ''}`}>{task.title}</h3>
+          <h3 className={`text-sm font-bold text-slate-800 ${task.completed ? 'line-through' : ''}`}>{task.title}</h3>
           <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${priorityStyles[task.priority]}`}>{task.priority}</span>
         </div>
         {task.description && <p className="mt-1 line-clamp-1 text-xs leading-5 text-slate-500">{task.description}</p>}

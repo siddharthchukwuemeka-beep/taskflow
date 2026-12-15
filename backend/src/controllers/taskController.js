@@ -10,14 +10,14 @@ function ensureValidId(id) {
   }
 }
 
-export async function listTasks(_request, response) {
-  const tasks = await Task.find().sort({ createdAt: -1 })
+export async function listTasks(request, response) {
+  const tasks = await Task.find({ owner: request.user._id }).sort({ createdAt: -1 })
   response.json({ success: true, data: tasks })
 }
 
 export async function getTask(request, response) {
   ensureValidId(request.params.id)
-  const task = await Task.findById(request.params.id)
+  const task = await Task.findOne({ _id: request.params.id, owner: request.user._id })
 
   if (!task) {
     return response.status(404).json({ success: false, error: { message: 'Task not found' } })
@@ -28,14 +28,14 @@ export async function getTask(request, response) {
 
 export async function createTask(request, response) {
   const taskData = validateTaskInput(request.body)
-  const task = await Task.create(taskData)
+  const task = await Task.create({ ...taskData, owner: request.user._id })
   response.status(201).json({ success: true, data: task })
 }
 
 export async function updateTask(request, response) {
   ensureValidId(request.params.id)
   const taskData = validateTaskInput(request.body, { partial: request.method === 'PATCH' })
-  const task = await Task.findByIdAndUpdate(request.params.id, taskData, {
+  const task = await Task.findOneAndUpdate({ _id: request.params.id, owner: request.user._id }, taskData, {
     returnDocument: 'after',
     runValidators: true,
   })
@@ -49,7 +49,7 @@ export async function updateTask(request, response) {
 
 export async function deleteTask(request, response) {
   ensureValidId(request.params.id)
-  const task = await Task.findByIdAndDelete(request.params.id)
+  const task = await Task.findOneAndDelete({ _id: request.params.id, owner: request.user._id })
 
   if (!task) {
     return response.status(404).json({ success: false, error: { message: 'Task not found' } })
