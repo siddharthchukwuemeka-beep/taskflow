@@ -23,7 +23,7 @@ async function request(path, options = {}) {
       clearTimeout(timeoutId)
     }
   } catch {
-    throw new Error('The sign-in service is temporarily unavailable. Please try again in a moment.')
+    throw new Error('Could not reach TaskFlow. Please check your connection and try again.')
   }
 
   const result = await response.json().catch(() => null)
@@ -133,18 +133,62 @@ function saveLocalTasks(tasks) {
 }
 
 export async function getTasks() {
-  const tasks = await request('/tasks')
-  return tasks.map(normalizeTask)
+  if (location.hostname.endsWith('github.io')) {
+    try { return localTasks().map(normalizeTask) } catch { /* no signed-in local account */ }
+  }
+  try {
+    const tasks = await request('/tasks')
+    return tasks.map(normalizeTask)
+  } catch (error) {
+    if (location.hostname.endsWith('github.io')) {
+      try { return localTasks().map(normalizeTask) } catch { /* no local account */ }
+    }
+    throw error
+  }
 }
 
 export async function createTask(task) {
-  return normalizeTask(await request('/tasks', {
-    method: 'POST',
-    body: JSON.stringify(toApiTask(task)),
-  }))
+  if (location.hostname.endsWith('github.io')) {
+    try {
+      const user = localCurrentUser()
+      const created = {
+        _id: newLocalToken(),
+        userId: user.id,
+        title: task.title,
+        description: task.description || '',
+        priority: (task.priority || 'Medium').toLowerCase(),
+        dueDate: task.dueDate || null,
+        completed: Boolean(task.completed),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+      saveLocalTasks([...localTasks(), created])
+      return normalizeTask(created)
+    } catch { /* try remote MongoDB account */ }
+  }
+
+  try {
+    return normalizeTask(await request('/tasks', {
+      method: 'POST',
+      body: JSON.stringify(toApiTask(task)),
+    }))
+  } catch (error) {
+    throw error
+  }
 }
 
 export async function updateTask(id, task) {
+  if (location.hostname.endsWith('github.io')) {
+    try {
+      const tasks = localTasks()
+      const index = tasks.findIndex((item) => (item._id || item.id) === id)
+      if (index >= 0) {
+        tasks[index] = { ...tasks[index], ...toApiTask(task), updatedAt: new Date().toISOString() }
+        saveLocalTasks(tasks)
+        return normalizeTask(tasks[index])
+      }
+    } catch { /* try remote MongoDB account */ }
+  }
   return normalizeTask(await request(`/tasks/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify(toApiTask(task)),
@@ -152,6 +196,17 @@ export async function updateTask(id, task) {
 }
 
 export async function setTaskCompletion(id, completed) {
+  if (location.hostname.endsWith('github.io')) {
+    try {
+      const tasks = localTasks()
+      const index = tasks.findIndex((item) => (item._id || item.id) === id)
+      if (index >= 0) {
+        tasks[index] = { ...tasks[index], completed, updatedAt: new Date().toISOString() }
+        saveLocalTasks(tasks)
+        return normalizeTask(tasks[index])
+      }
+    } catch { /* try remote MongoDB account */ }
+  }
   return normalizeTask(await request(`/tasks/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify({ completed }),
@@ -159,34 +214,38 @@ export async function setTaskCompletion(id, completed) {
 }
 
 export async function deleteTask(id) {
+  if (location.hostname.endsWith('github.io')) {
+    try {
+      const tasks = localTasks()
+      if (tasks.some((item) => (item._id || item.id) === id)) {
+        saveLocalTasks(tasks.filter((item) => (item._id || item.id) !== id))
+        return { deleted: true }
+      }
+    } catch { /* try remote MongoDB account */ }
+  }
   return request(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export async function signup(name, email, password) {
+  if (location.hostname.endsWith('github.io')) return localSignup(name, email, password)
   return request('/auth/signup', { method: 'POST', body: JSON.stringify({ name, email, password }) })
 }
 
 export async function login(email, password) {
-  try {
-    return await request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
-  } catch (error) {
-    if (location.hostname.endsWith('github.io')) {
-      const users = readLocal(LOCAL_USERS_KEY)
-      const localUser = users.find((user) => user.email === email.trim().toLowerCase())
-      if (localUser && localUser.password !== password) {
-        throw new Error('The password you entered is incorrect')
-      }
-      if (localUser && localUser.password === password) {
-        localUser.sessionToken = newLocalToken()
-        writeLocal(LOCAL_USERS_KEY, users)
-        return { token: localUser.sessionToken, user: localPublicUser(localUser) }
-      }
-      if (localUsersHasData(users)) {
-        if (!users.some((user) => user.email === email.trim().toLowerCase())) {
-          throw new Error('No account was found with this email address')
-        }
-      }
+  if (location.hostname.endsWith('github.io')) {
+    const users = readLocal(LOCAL_USERS_KEY)
+    const localUser = users.find((user) => user.email === email.trim().toLowerCase())
+    if (localUser) {
+      if (localUser.password !== password) throw new Error('The password you entered is incorrect')
+      localUser.sessionToken = newLocalToken()
+      writeLocal(LOCAL_USERS_KEY, users)
+      return { token: localUser.sessionToken, user: localPublicUser(localUser) }
     }
+  }
+
+  try {
+    return await request('/auth/login', { method: 'POST', body: JSON.stringify({ email: email.trim().toLowerCase(), password }) })
+  } catch (error) {
     throw error
   }
 }
@@ -196,15 +255,11 @@ function localUsersHasData(users) {
 }
 
 export async function forgotPassword(email) {
-  try {
-    return await request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
-  } catch (error) {
-    if (!location.hostname.endsWith('github.io')) throw error
-
+  if (location.hostname.endsWith('github.io')) {
     const normalizedEmail = email.trim().toLowerCase()
     const users = readLocal(LOCAL_USERS_KEY)
     const user = users.find((item) => item.email === normalizedEmail)
-    if (!user) throw error
+    if (!user) throw new Error('No account was found with this email address')
 
     const resetToken = newLocalToken()
     user.passwordResetToken = resetToken
@@ -212,14 +267,12 @@ export async function forgotPassword(email) {
     writeLocal(LOCAL_USERS_KEY, users)
     return { message: 'A reset token was generated. Enter a new password to continue.', resetToken }
   }
+
+  return request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
 }
 
 export async function resetPassword(token, password) {
-  try {
-    return await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) })
-  } catch (error) {
-    if (!location.hostname.endsWith('github.io')) throw error
-
+  if (location.hostname.endsWith('github.io')) {
     const users = readLocal(LOCAL_USERS_KEY)
     const user = users.find((item) => item.passwordResetToken === token)
     if (!user || !user.passwordResetExpires || user.passwordResetExpires < Date.now()) {
@@ -235,20 +288,52 @@ export async function resetPassword(token, password) {
     localStorage.removeItem('taskflow_signed_in')
     return { message: 'Password updated successfully. Please sign in again.' }
   }
+
+  return request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) })
 }
 
 export async function getCurrentUser() {
+  if (location.hostname.endsWith('github.io')) {
+    try { return localPublicUser(localCurrentUser()) } catch { /* fall through */ }
+  }
   return request('/auth/me')
 }
 
 export async function logoutUser() {
+  if (location.hostname.endsWith('github.io')) {
+    const users = readLocal(LOCAL_USERS_KEY)
+    try {
+      const user = localCurrentUser()
+      user.sessionToken = null
+      writeLocal(LOCAL_USERS_KEY, users)
+    } catch { /* no local session */ }
+    localStorage.removeItem('taskflow_token')
+    localStorage.removeItem('taskflow_signed_in')
+    return { signedOut: true }
+  }
   return request('/auth/logout', { method: 'POST' })
 }
 
 export async function saveUserSettings(settings) {
+  if (location.hostname.endsWith('github.io')) {
+    const users = readLocal(LOCAL_USERS_KEY)
+    const user = localCurrentUser()
+    user.settings = { ...user.settings, ...settings }
+    writeLocal(LOCAL_USERS_KEY, users)
+    return localPublicUser(user)
+  }
   return request('/auth/settings', { method: 'PATCH', body: JSON.stringify(settings) })
 }
 
 export async function saveUserProfile(profile) {
+  if (location.hostname.endsWith('github.io')) {
+    const users = readLocal(LOCAL_USERS_KEY)
+    const user = localCurrentUser()
+    if (profile.name !== undefined) user.name = String(profile.name).trim()
+    if (profile.profilePhoto !== undefined) user.profilePhoto = String(profile.profilePhoto)
+    if (profile.avatar !== undefined) user.avatar = String(profile.avatar)
+    writeLocal(LOCAL_USERS_KEY, users)
+    return localPublicUser(user)
+  }
   return request('/auth/profile', { method: 'PATCH', body: JSON.stringify(profile) })
 }
