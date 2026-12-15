@@ -369,7 +369,7 @@ export default function App() {
       }
       showAuthFeedback(result.resetToken ? 'A reset token was generated. Enter a new password to continue.' : result.message)
     } catch (error) {
-      showToast(error.message)
+      showAuthFeedback(error.message)
     }
   }
 
@@ -386,6 +386,9 @@ export default function App() {
       setResetMode(false)
       setResetToken('')
       setAuthMode('signin')
+      setSignedIn(false)
+      setAuthPassword('')
+      setAuthOpen(true)
     } catch (error) {
       showAuthFeedback(error.message)
     }

@@ -196,11 +196,47 @@ function localUsersHasData(users) {
 }
 
 export async function forgotPassword(email) {
-  return request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
+  try {
+    return await request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) })
+  } catch (error) {
+    if (!location.hostname.endsWith('github.io')) throw error
+
+    const normalizedEmail = email.trim().toLowerCase()
+    const users = readLocal(LOCAL_USERS_KEY)
+    const user = users.find((item) => item.email === normalizedEmail)
+    if (!user) throw new Error('No account was found with this email address')
+
+    const resetToken = newLocalToken()
+    user.passwordResetToken = resetToken
+    user.passwordResetExpires = Date.now() + 30 * 60 * 1000
+    writeLocal(LOCAL_USERS_KEY, users)
+
+    return { message: 'A reset token was generated. Enter a new password to continue.', resetToken }
+  }
 }
 
 export async function resetPassword(token, password) {
-  return request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) })
+  try {
+    return await request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) })
+  } catch (error) {
+    if (!location.hostname.endsWith('github.io')) throw error
+
+    const users = readLocal(LOCAL_USERS_KEY)
+    const user = users.find((item) => item.passwordResetToken === token)
+    if (!user || !user.passwordResetExpires || user.passwordResetExpires < Date.now()) {
+      throw new Error('The password reset token is invalid or expired')
+    }
+
+    user.password = password
+    user.passwordResetToken = null
+    user.passwordResetExpires = null
+    user.sessionToken = null
+    writeLocal(LOCAL_USERS_KEY, users)
+    localStorage.removeItem('taskflow_token')
+    localStorage.removeItem('taskflow_signed_in')
+
+    return { message: 'Password updated successfully. Please sign in again.' }
+  }
 }
 
 export async function getCurrentUser() {
