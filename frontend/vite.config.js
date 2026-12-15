@@ -2,11 +2,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
+// Relative asset paths allow the same build to work on GitHub Pages
+// subdirectories and Vercel's root deployment.
 export default defineConfig({
-  base: '/taskflow/',
+  base: './',
   devtools: {
-    // Remove this `apply` property to enable devtools for build as well
+    // Remove this `apply` property to disable devtools behavior in production.
     apply: 'serve',
   },
   plugins: [react(), tailwindcss()],
