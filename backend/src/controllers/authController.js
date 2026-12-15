@@ -118,8 +118,9 @@ export async function forgotPassword(request, response) {
     user.passwordResetExpires = new Date(Date.now() + 30 * 60 * 1000)
     await user.save()
 
-    await sendPasswordResetEmail(email, resetToken)
+    const emailSent = await sendPasswordResetEmail(email, resetToken)
     const data = { message: 'If an account exists for that email, password reset instructions were sent.' }
+    if (!emailSent) data.resetToken = resetToken
     if (process.env.NODE_ENV !== 'production') data.resetToken = resetToken
     return response.json({ success: true, data })
   }
