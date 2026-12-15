@@ -41,7 +41,7 @@ app.use(cors({
     return callback(error)
   },
 }))
-app.use(express.json({ limit: '3mb' }))
+app.use(express.json({ limit: '10mb' }))
 
 app.get('/api/health', (_request, response) => {
   response.json({ success: true, data: { status: 'ok' } })

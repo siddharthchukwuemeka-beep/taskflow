@@ -78,7 +78,7 @@ export default function App() {
       .then((user) => {
         setAuthName(user.name)
         setAuthEmail(user.email)
-        setProfilePhoto(user.profilePhoto || '')
+        setProfilePhoto(user.profilePhoto || localStorage.getItem('taskflow_profile_photo') || '')
         setSelectedAvatar(user.avatar || 'avatar-sunrise')
         localStorage.setItem('taskflow_profile_photo', user.profilePhoto || '')
         localStorage.setItem('taskflow_avatar', user.avatar || 'avatar-sunrise')

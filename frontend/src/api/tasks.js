@@ -294,7 +294,14 @@ export async function resetPassword(token, password) {
 
 export async function getCurrentUser() {
   if (location.hostname.endsWith('github.io')) {
-    try { return localPublicUser(localCurrentUser()) } catch { /* fall through */ }
+    try {
+      const user = localCurrentUser()
+      const cachedPhoto = localStorage.getItem('taskflow_profile_photo') || ''
+      if (!user.profilePhoto && cachedPhoto) user.profilePhoto = cachedPhoto
+      const publicUser = localPublicUser(user)
+      if (publicUser.profilePhoto) localStorage.setItem('taskflow_profile_photo', publicUser.profilePhoto)
+      return publicUser
+    } catch { /* fall through */ }
   }
   return request('/auth/me')
 }
@@ -330,7 +337,10 @@ export async function saveUserProfile(profile) {
     const users = readLocal(LOCAL_USERS_KEY)
     const user = localCurrentUser()
     if (profile.name !== undefined) user.name = String(profile.name).trim()
-    if (profile.profilePhoto !== undefined) user.profilePhoto = String(profile.profilePhoto)
+    if (profile.profilePhoto !== undefined) {
+      user.profilePhoto = String(profile.profilePhoto)
+      localStorage.setItem('taskflow_profile_photo', profile.profilePhoto)
+    }
     if (profile.avatar !== undefined) user.avatar = String(profile.avatar)
     writeLocal(LOCAL_USERS_KEY, users)
     return localPublicUser(user)
