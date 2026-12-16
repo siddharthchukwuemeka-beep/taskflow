@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import User from '../models/User.js'
+import Task from '../models/Task.js'
 
 function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString('hex')
@@ -152,4 +153,65 @@ export async function resetPassword(request, response) {
   await user.save()
 
   response.json({ success: true, data: { message: 'Password updated successfully. Please sign in again.' } })
+}
+
+export async function migrateLegacyAccount(request, response) {
+  const name = String(request.body.name || '').trim()
+  const email = String(request.body.email || '').trim().toLowerCase()
+  const password = String(request.body.password || '')
+  const settings = request.body.settings
+  const profilePhoto = String(request.body.profilePhoto || '')
+  const avatar = String(request.body.avatar || '')
+  const tasks = Array.isArray(request.body.tasks) ? request.body.tasks : []
+
+  if (!name || !email || password.length < 6) {
+    return response.status(400).json({ success: false, error: { message: 'Legacy account details are required' } })
+  }
+
+  let user = await User.findOne({ email })
+  let migrated = false
+
+  if (!user) {
+    const passwordSalt = crypto.randomBytes(16).toString('hex')
+    const passwordHash = hashPassword(password, passwordSalt)
+    const sessionToken = crypto.randomBytes(32).toString('hex')
+    user = await User.create({
+      name,
+      email,
+      passwordSalt,
+      passwordHash,
+      sessionToken,
+      settings: settings || undefined,
+      profilePhoto,
+      avatar: avatar || 'avatar-sunrise',
+    })
+    migrated = true
+
+    if (tasks.length) {
+      const migratedTasks = tasks.map((task) => ({
+        owner: user._id,
+        title: String(task.title || '').trim().slice(0, 120),
+        description: String(task.description || '').slice(0, 1000),
+        priority: ['low', 'medium', 'high'].includes(String(task.priority || '').toLowerCase())
+          ? String(task.priority).toLowerCase()
+          : 'medium',
+        dueDate: task.dueDate ? new Date(`${String(task.dueDate).slice(0, 10)}T00:00:00.000Z`) : null,
+        completed: Boolean(task.completed),
+      })).filter((task) => task.title)
+      if (migratedTasks.length) await Task.insertMany(migratedTasks)
+    }
+  } else {
+    const passwordSalt = crypto.randomBytes(16).toString('hex')
+    user.passwordSalt = passwordSalt
+    user.passwordHash = hashPassword(password, passwordSalt)
+    user.name = name || user.name
+    if (profilePhoto) user.profilePhoto = profilePhoto
+    if (avatar) user.avatar = avatar
+    if (settings) {
+      user.settings = { ...user.settings?.toObject?.() || {}, ...settings }
+    }
+    await user.save()
+  }
+
+  response.json({ success: true, data: { migrated, user: publicUser(user) } })
 }
